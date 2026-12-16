@@ -5,6 +5,7 @@ import { components as organizationManagementComponents } from './organization-m
 import { components as sqlEditorComponents } from './sql-editor';
 import { components as graphqlEditorComponents } from './graphql-editor';
 import { components as passwordResetComponents } from './password-reset';
+import { components as environmentVariablesComponents } from './environment-variables';
 
 export * from './content-management';
 export * from './application-management';
@@ -14,6 +15,7 @@ export * from './theme-editor';
 export * from './sql-editor';
 export * from './graphql-editor';
 export * from './password-reset';
+export * from './environment-variables';
 
 export const components: Reactory.Client.IReactoryComponentRegistryEntry<any>[] = [
   ...contentManagementComponents,
@@ -22,6 +24,7 @@ export const components: Reactory.Client.IReactoryComponentRegistryEntry<any>[] 
   ...sqlEditorComponents,
   ...graphqlEditorComponents,
   ...passwordResetComponents,
+  ...environmentVariablesComponents,
 ];
 
 export default components;
