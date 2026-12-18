@@ -46,7 +46,10 @@ import { useReactory } from '@reactory/client-core/api';
 import { ReactoryForm } from '@reactory/client-core/components/reactory/ReactoryForm/ReactoryForm';
 import { TagsField } from '@reactory/client-core/components/shared/TagsField';
 import { resolvePropsSchema } from '@reactory/client-core/components/reactory/form-engine/utils/inputFormInference';
-import { JsonEditorWidget } from '@reactory/client-core/components/reactory/ux/mui/widgets/JsonEditorWidget';export interface ApplicationRoutesPanelProps {
+import { JsonEditorWidget } from '@reactory/client-core/components/reactory/ux/mui/widgets/JsonEditorWidget';
+import { normaliseViewports, RouteSlotViewportsEditor } from './RouteSlotViewportsEditor';
+
+export interface ApplicationRoutesPanelProps {
   reactory?: Reactory.Client.IReactoryApi;
   formData?: any;
   onChange?: (formData: any) => void;
@@ -60,6 +63,7 @@ const ROUTE_SLOT_FIELDS = `
   componentFqn
   props
   propsMap
+  viewports { sizes minWidth maxWidth show componentFqn props propsMap }
 `;
 
 const ROUTE_FIELDS = `
@@ -113,21 +117,32 @@ const getRouteId = (route: any): string => {
  * Normalise a header/footer slot for persistence. Returns null when the slot
  * carries no configuration, so an explicitly cleared slot is removed from the
  * stored route (the server merge then drops it).
+ *
+ * A slot is shown unless `show` is false, as in the router. A slot that only
+ * hides the header is therefore configuration, and is kept.
  */
 export const normaliseSlot = (slot: any) => {
   if (!slot || typeof slot !== 'object') return null;
   const props = slot.props && typeof slot.props === 'object' ? slot.props : {};
   const propsMap = slot.propsMap && typeof slot.propsMap === 'object' ? slot.propsMap : {};
+  const viewports = normaliseViewports(slot.viewports);
+  const show = slot.show !== false;
   const hasContent = Boolean(
-    slot.componentFqn || slot.show || slot.title || Object.keys(props).length || Object.keys(propsMap).length,
+    slot.componentFqn
+    || !show
+    || slot.title
+    || viewports.length
+    || Object.keys(props).length
+    || Object.keys(propsMap).length,
   );
   if (!hasContent) return null;
   return {
-    show: Boolean(slot.show),
+    show,
     title: slot.title || null,
     componentFqn: slot.componentFqn || null,
     props,
     propsMap,
+    viewports,
   };
 };
 
@@ -187,7 +202,7 @@ const RouteSlotEditor: React.FC<RouteSlotEditorProps> = ({
           control={
             <Switch
               size="small"
-              checked={Boolean(value.show)}
+              checked={value.show !== false}
               onChange={(e) => set({ show: e.target.checked })}
             />
           }
@@ -236,6 +251,12 @@ const RouteSlotEditor: React.FC<RouteSlotEditorProps> = ({
         uiSchema={{ 'ui:options': { minRows: 3 } }}
         value={value.propsMap || {}}
         onChange={(next) => set({ propsMap: next || {} })}
+      />
+      <RouteSlotViewportsEditor
+        slotKey={slotKey}
+        viewports={value.viewports}
+        onChange={(viewports) => set({ viewports })}
+        componentFqns={optionFqns}
       />
     </Box>
   );
@@ -495,8 +516,8 @@ export const ApplicationRoutesPanel: React.FC<ApplicationRoutesPanelProps> = ({
           componentFqn: route.componentFqn,
           redirect: route.redirect || null,
           componentProps: route.componentProps || {},
-          header: route.header || null,
-          footer: route.footer || null,
+          header: normaliseSlot(route.header),
+          footer: normaliseSlot(route.footer),
         },
       });
       updateRoutesFromResult(result, 'ReactoryClientUpdateRoute');
@@ -779,14 +800,14 @@ export const ApplicationRoutesPanel: React.FC<ApplicationRoutesPanelProps> = ({
                                     }}>
                                       {route.componentFqn || '-'}
                                     </Typography>
-                                    {(route.header?.componentFqn || route.footer?.componentFqn) && (
+                                    {(normaliseSlot(route.header) || normaliseSlot(route.footer)) && (
                                       <Typography
                                         variant="caption"
                                         sx={{
                                           color: "text.secondary",
                                           display: "block"
                                         }}>
-                                        Slots: {[route.header?.componentFqn ? 'header' : null, route.footer?.componentFqn ? 'footer' : null].filter(Boolean).join(', ')}
+                                        Slots: {[normaliseSlot(route.header) ? 'header' : null, normaliseSlot(route.footer) ? 'footer' : null].filter(Boolean).join(', ')}
                                       </Typography>
                                     )}
                                   </TableCell>                                  <TableCell>

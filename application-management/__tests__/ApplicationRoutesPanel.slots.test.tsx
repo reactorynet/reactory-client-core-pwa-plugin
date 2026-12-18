@@ -19,17 +19,23 @@ describe('normaliseSlot', () => {
 
   it('returns null when the slot carries no configuration', () => {
     expect(normaliseSlot({})).toBeNull();
-    expect(normaliseSlot({ show: false, title: '', componentFqn: '' })).toBeNull();
-    expect(normaliseSlot({ props: {}, propsMap: {} })).toBeNull();
+    expect(normaliseSlot({ show: true, title: '', componentFqn: '' })).toBeNull();
+    expect(normaliseSlot({ show: null, title: null, componentFqn: null, viewports: null })).toBeNull();
+    expect(normaliseSlot({ props: {}, propsMap: {}, viewports: [] })).toBeNull();
+  });
+
+  it('keeps a slot that only hides the header', () => {
+    expect(normaliseSlot({ show: false })).toMatchObject({ show: false, componentFqn: null });
   });
 
   it('keeps a slot with a component FQN, normalising the shape', () => {
     expect(normaliseSlot({ componentFqn: 'core.SiteHeader@1.0.0' })).toEqual({
-      show: false,
+      show: true,
       title: null,
       componentFqn: 'core.SiteHeader@1.0.0',
       props: {},
       propsMap: {},
+      viewports: [],
     });
   });
 
@@ -48,6 +54,7 @@ describe('normaliseSlot', () => {
       componentFqn: 'core.SiteHeader@1.0.0',
       props: { sticky: true },
       propsMap: { 'formContext.props.applicationId': 'applicationId' },
+      viewports: [],
     });
   });
 
@@ -59,5 +66,34 @@ describe('normaliseSlot', () => {
     const slot = normaliseSlot({ componentFqn: 'x', props: 'nope', propsMap: 5 });
     expect(slot?.props).toEqual({});
     expect(slot?.propsMap).toEqual({});
+  });
+
+  it('keeps a slot that only binds viewport sizes, and shows it on the others', () => {
+    const slot = normaliseSlot({
+      show: null,
+      viewports: [{
+        __typename: 'RouteSlotViewport',
+        sizes: ['mobile', ' '],
+        minWidth: null,
+        show: null,
+        componentFqn: 'reactory.MobileBottomHeader@1.0.0',
+        props: { maxItems: 4 },
+      }],
+    });
+    expect(slot?.show).toBe(true);
+    expect(slot?.viewports).toEqual([{
+      sizes: ['mobile'],
+      minWidth: null,
+      maxWidth: null,
+      show: null,
+      componentFqn: 'reactory.MobileBottomHeader@1.0.0',
+      props: { maxItems: 4 },
+      propsMap: null,
+    }]);
+  });
+
+  it('drops a viewport override that could never apply', () => {
+    expect(normaliseSlot({ viewports: [{ sizes: [], componentFqn: 'x' }] })).toBeNull();
+    expect(normaliseSlot({ viewports: [{ minWidth: 0, show: false }] })?.viewports).toHaveLength(1);
   });
 });
