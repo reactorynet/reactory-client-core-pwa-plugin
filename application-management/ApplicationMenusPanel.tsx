@@ -43,8 +43,10 @@ import {
   ArrowUpward as ArrowUpwardIcon,
   ArrowDownward as ArrowDownwardIcon,
 } from '@mui/icons-material';
+import { MenuItemAppearanceEditor, normaliseMenuItemAppearance } from './MenuItemAppearanceEditor';
 import { DragDropContext, Droppable, Draggable, DropResult } from '@hello-pangea/dnd';
 import { useReactory } from '@reactory/client-core/api';
+import { NAVIGATION_TARGET_NAMES } from '@reactory/client-core/components/shared/navigation';
 
 export interface ApplicationMenusPanelProps {
   reactory?: Reactory.Client.IReactoryApi;
@@ -55,36 +57,28 @@ export interface ApplicationMenusPanelProps {
   availableFeatureFlags?: { feature: string; enabled?: boolean }[];
 }
 
-const MENU_ITEM_FIELDS = `
+/** Everything stored on an entry: a field left out here is erased on save. */
+const MENU_ITEM_OWN_FIELDS = `
   id
   ordinal
   title
   link
   external
   icon
+  image
+  sx
+  viewports { sizes minWidth maxWidth sx }
   roles
   enabled
   featureFlags
+`;
+
+const MENU_ITEM_FIELDS = `
+  ${MENU_ITEM_OWN_FIELDS}
   items {
-    id
-    ordinal
-    title
-    link
-    external
-    icon
-    roles
-    enabled
-    featureFlags
+    ${MENU_ITEM_OWN_FIELDS}
     items {
-      id
-      ordinal
-      title
-      link
-      external
-      icon
-      roles
-      enabled
-      featureFlags
+      ${MENU_ITEM_OWN_FIELDS}
     }
   }
 `;
@@ -118,6 +112,7 @@ const cleanMenuItem = (item: any, index: number): any => {
     link: item.link || item.route || '',
     external: Boolean(item.external),
     icon: item.icon || null,
+    ...normaliseMenuItemAppearance(item),
     roles: Array.isArray(item.roles) ? item.roles : [],
     enabled: item.enabled !== false,
     featureFlags: Array.isArray(item.featureFlags) ? item.featureFlags : [],
@@ -147,6 +142,9 @@ const normalizeMenuItem = (item: any): any => ({
   route: item.link || item.route || '',
   link: item.link || item.route || '',
   icon: item.icon || '',
+  image: item.image || '',
+  sx: item.sx || null,
+  viewports: Array.isArray(item.viewports) ? item.viewports : [],
   external: Boolean(item.external),
   roles: Array.isArray(item.roles) ? item.roles : [],
   enabled: item.enabled !== false,
@@ -574,6 +572,9 @@ export const ApplicationMenusPanel: React.FC<ApplicationMenusPanelProps> = (prop
       label: '',
       title: '',
       icon: '',
+      image: '',
+      sx: null,
+      viewports: [],
       route: '',
       link: '',
       roles: [],
@@ -894,12 +895,21 @@ export const ApplicationMenusPanel: React.FC<ApplicationMenusPanelProps> = (prop
               fullWidth
               helperText="Unique identifier for the menu (e.g., main, left-nav, profile)"
             />
-            <TextField
-              label="Target"
-              value={selectedMenu?.target || ''}
-              onChange={(e: any) => handleFieldChange('target', e.target.value)}
-              fullWidth
-              helperText="Target location in layout (e.g., left-nav, top-nav, header, footer)"
+            <Autocomplete
+              freeSolo
+              options={NAVIGATION_TARGET_NAMES}
+              inputValue={selectedMenu?.target || ''}
+              onInputChange={(_: any, target: string, reason: string) => {
+                if (reason !== 'reset') handleFieldChange('target', target);
+              }}
+              onChange={(_: any, target: string | null) => handleFieldChange('target', target || '')}
+              renderInput={(params: any) => (
+                <TextField
+                  {...params}
+                  label="Target"
+                  helperText="Where headers and footers place the menu. Use your own name to bind a menu to one header through its targets property."
+                />
+              )}
             />
             <TextField
               label="Roles"
@@ -1107,6 +1117,12 @@ export const ApplicationMenusPanel: React.FC<ApplicationMenusPanelProps> = (prop
               fullWidth
               helperText="Material icon name (e.g., dashboard, settings, people)"
             />
+            {selectedItem && (
+              <MenuItemAppearanceEditor
+                item={selectedItem}
+                onChange={(patch) => setSelectedItem((prev: any) => ({ ...prev, ...patch }))}
+              />
+            )}
             <TextField
               label="Route / Link"
               value={selectedItem?.route || selectedItem?.link || ''}
