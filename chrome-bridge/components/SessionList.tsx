@@ -1,7 +1,6 @@
 import React from 'react';
 import { Button, Paper, Stack, Typography } from '@mui/material';
 import type { ChromeBridgeDevice, ChromeBridgeLease } from '../types';
-import { sessionPath } from '../routes';
 
 export interface SessionListProps {
   sessions: ChromeBridgeLease[];
